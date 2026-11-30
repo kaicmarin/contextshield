@@ -1,6 +1,6 @@
 import { api } from "./api/client.js";
-import { button, notice, pill } from "./ui.js";
-import { el, replace } from "./utils/dom.js";
+import { button, dialog, notice, pill } from "./ui.js";
+import { el, reducedMotion, replace } from "./utils/dom.js";
 import { dateTime } from "./utils/format.js";
 import { icon } from "./utils/icons.js";
 import { miniBarChart, stackedBars } from "./lab-charts.js";
@@ -82,7 +82,7 @@ export function mountLabActivity(mount, { isAdmin, onOpenStudy } = {}) {
   let empty = false;
   let selectedModel = null;
   let modelDetail = null;
-  let selectedReport = null;
+  let reportDialog = null;
   let scrollTop = 0;
   let destroyed = false;
 
@@ -182,27 +182,43 @@ export function mountLabActivity(mount, { isAdmin, onOpenStudy } = {}) {
   };
 
   const openReport = async (ev) => {
-    const path = String(ev.reportHref || "");
+    const path = String(ev.reportHref ?? "");
     const study = /^\/api\/ops\/ml\/studies\/(\d+)$/.exec(path);
     if (study && typeof onOpenStudy === "function") {
       await onOpenStudy(Number(study[1]));
+      if (!destroyed) {
+        mount.parentElement?.querySelector(".study-detail")?.scrollIntoView({
+          behavior: reducedMotion() ? "instant" : "smooth",
+          block: "start",
+        });
+      }
       return;
     }
-    if (!/^\/api\/ops\/ml\/(?:studies|experiments)\/\d+$/.test(path)) {
-      selectedReport = { title: "Relatório", error: "Endereço de relatório inválido." };
-      paintShell();
+
+    const content = el("div", { "aria-live": "polite" }, el("p", { class: "muted" }, "Carregando relatório…"));
+    const modal = dialog({
+      title: ev.title || "Relatório",
+      body: [content, button({ size: "sm", onClick: () => modal.close() }, "Fechar")],
+      onClose: () => {
+        modal.remove();
+        if (reportDialog === modal) reportDialog = null;
+      },
+    });
+    reportDialog = modal;
+
+    if (!study && !/^\/api\/ops\/ml\/experiments\/\d+$/.test(path)) {
+      replace(content, notice("stop", "Relatório", "Endereço de relatório inválido."));
       return;
     }
     try {
       const result = await api(path, { area: "ops" });
-      selectedReport = {
-        title: ev.title || "Relatório do estudo",
-        data: result.report ?? result,
-      };
+      replace(content, el("pre", {
+        class: "mono small",
+        style: { whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: "60vh", overflow: "auto" },
+      }, JSON.stringify(result.report ?? result, null, 2)));
     } catch (error) {
-      selectedReport = { title: "Relatório", error: error.message || "Não foi possível abrir o relatório." };
+      replace(content, notice("stop", "Relatório", error.message || "Não foi possível abrir o relatório."));
     }
-    paintShell();
   };
 
   const resetPagination = () => {
@@ -321,21 +337,10 @@ export function mountLabActivity(mount, { isAdmin, onOpenStudy } = {}) {
           el("p", { class: "muted" }, modelDetail.alignNote || ""),
         ),
     ) : null;
-    const reportPanel = selectedReport
-      ? el("section", { class: "panel o-stack", "data-ml-report": "" },
-          el("div", { class: "pol-actions" },
-            el("h3", {}, selectedReport.title),
-            button({ size: "sm", onClick: () => { selectedReport = null; paintShell(); } }, "Fechar")),
-          selectedReport.error
-            ? notice("stop", "Relatório", selectedReport.error)
-            : el("pre", { class: "mono small", style: { whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: "360px", overflow: "auto" } },
-                JSON.stringify(selectedReport.data, null, 2)),
-        )
-      : null;
     replace(mount,
       el("section", { class: "panel ml-activity o-stack" }, headRow, dashboard, chartRow, filterBar,
         error ? notice("stop", "Conexão", error) : null,
-        reportPanel, timeline, pager, detail),
+        timeline, pager, detail),
     );
   };
 
@@ -351,6 +356,7 @@ export function mountLabActivity(mount, { isAdmin, onOpenStudy } = {}) {
   const destroy = () => {
     destroyed = true;
     stopLive();
+    reportDialog?.close();
     document.removeEventListener("visibilitychange", onVisibility);
   };
 
