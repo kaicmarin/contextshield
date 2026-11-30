@@ -1383,24 +1383,52 @@ a.o-kpi:hover,
 .og-solo { position: absolute; inset: auto 0 22% 0; margin: 0; text-align: center; color: var(--ink-3); pointer-events: none; }
 
 .ix-map { display: grid; gap: 12px; min-width: 0; }
-.og-playback { display: grid; gap: 10px; --pad: 14px; }
-.og-playback-actions { gap: 8px; }
-.og-caption { color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.og-playback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  --pad: 12px;
+}
+.og-caption { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
 .og-node.is-step-muted:not(.is-hot):not(:focus-visible),
-.og-edge.is-step-muted:not(.is-hot) { opacity: 0.46; }
+.og-edge.is-step-muted:not(.is-hot) { opacity: 0.55; }
 .og-edge.is-step {
   stroke: #8eb7ff;
   stroke-width: 3;
   opacity: 1;
-  animation: og-reveal 420ms var(--ease-out) both;
 }
+.ix-board.is-animating .og-node { transition: opacity 230ms var(--ease); }
+.ix-board.is-animating .og-edge.is-step {
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  animation: og-draw-edge 520ms var(--ease-out) both;
+}
+.og-pulse {
+  display: none;
+  fill: none;
+  opacity: 0;
+  stroke: #8eb7ff;
+  stroke-width: 2.5;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ix-board.is-animating .is-step .og-pulse {
+  display: block;
+  animation: og-pulse 420ms var(--ease-out) forwards;
+}
+.ix-board.is-animating .is-step:not(.is-center) .og-pulse { animation-delay: 330ms; }
 .og-node.is-step { opacity: 1; }
 .og-node.is-step .og-dot { stroke: #e5efff; stroke-width: 4; }
-@keyframes og-reveal {
-  from { opacity: 0.28; stroke-width: 1; }
+@keyframes og-draw-edge {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .og-edge.is-step { animation: none; }
+@keyframes og-pulse {
+  from { opacity: 0.85; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.52); }
 }
 
 /* tabela de ligações */
@@ -1441,12 +1469,15 @@ a.o-kpi:hover,
   .ix-dates { grid-template-columns: 1fr; }
   .og-hint { display: none; }
   .og-btn-text { display: none; }
+  .og-playback { min-height: 92px; }
   .ix-links .table td { max-width: 200px; }
 }
 @media (hover: none) { .og-hint { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .ix-kpi.is-action:hover { transform: none; }
-  .ix-item, .og-btn { transition: none; }
+  .ix-item, .og-btn, .ix-board.is-animating .og-node { transition: none; }
+  .ix-board.is-animating .og-edge.is-step, .ix-board.is-animating .is-step .og-pulse { animation: none; }
+  .ix-board.is-animating .is-step .og-pulse { display: none; }
 }
 @media (prefers-contrast: more) {
   .ix-toolbar, .ix-dates div { border-color: rgb(255 255 255 / 0.25); }
