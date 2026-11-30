@@ -37,7 +37,8 @@ export function createRouter({ base, routes, render }) {
   }
 
   function reduced() {
-    return matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    const off = document.documentElement.dataset.a11yMotion === "on" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return off ? "auto" : "smooth";
   }
 
   function go(url, { replace = false, state = null } = {}) {

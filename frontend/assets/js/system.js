@@ -14,7 +14,7 @@ setTitle("Sistema visual");
 document.body.append(
   el(
     "main",
-    { class: "ds" },
+    { id: "conteudo", class: "ds", tabindex: "-1" },
     el(
       "div",
       { class: "ds-inner" },

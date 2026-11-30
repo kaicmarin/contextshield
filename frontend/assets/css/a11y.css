@@ -1,0 +1,594 @@
+/*
+ * ContextShield · acessibilidade (par de assets/js/a11y.js).
+ * As preferências chegam como atributos em <html>: data-a11y-text, -contrast, -motion,
+ * -font, -spacing, -links, -focus e -ruler. Nada aqui muda a aparência padrão das áreas;
+ * só o botão flutuante e o painel são novos.
+ */
+
+/* ---------------------------------------------------------------- botão flutuante e painel */
+
+.cs-a11y {
+  --cs-ink: #10161d;
+  --cs-ink-2: #3b4653;
+  --cs-line: #d9dde3;
+  --cs-paper: #ffffff;
+  --cs-soft: #f2f4f7;
+  --cs-brand: #0e4f4f;
+  --cs-brand-ink: #ffffff;
+  --cs-focus: #1d7f7b;
+  font-family: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: normal;
+  word-spacing: normal;
+  line-height: 1.4;
+}
+
+.cs-a11y-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483000;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: var(--cs-brand);
+  color: var(--cs-brand-ink);
+  box-shadow: 0 10px 24px -10px rgb(8 34 34 / 0.65), 0 0 0 1px rgb(8 34 34 / 0.25);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 160ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cs-a11y-fab:hover {
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 14px 28px -10px rgb(8 34 34 / 0.7), 0 0 0 1px rgb(8 34 34 / 0.25);
+  }
+}
+.cs-a11y-fab:active {
+  transform: scale(0.96);
+}
+.cs-a11y-fab:focus-visible {
+  outline: 3px solid #ffbf00;
+  outline-offset: 3px;
+}
+
+.cs-a11y-panel {
+  width: min(400px, calc(100vw - 24px));
+  max-height: min(720px, calc(100dvh - 24px));
+  margin: auto 12px 12px auto;
+  padding: 0;
+  border: 1px solid var(--cs-line);
+  border-radius: 20px;
+  background: var(--cs-paper);
+  color: var(--cs-ink);
+  box-shadow: 0 30px 60px -20px rgb(10 20 30 / 0.45);
+  overflow: hidden;
+}
+.cs-a11y-panel[open] {
+  display: flex;
+  animation: cs-a11y-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cs-a11y-panel::backdrop {
+  background: rgb(10 16 24 / 0.18);
+}
+@keyframes cs-a11y-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+.cs-a11y-inner {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+.cs-a11y-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--cs-line);
+}
+.cs-a11y-badge {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--cs-brand);
+  color: #fff;
+}
+.cs-a11y-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.cs-a11y-head p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--cs-ink-2);
+}
+.cs-a11y-close {
+  margin-left: auto;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: var(--cs-soft);
+  color: var(--cs-ink);
+  cursor: pointer;
+}
+
+.cs-a11y-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cs-a11y-body > * {
+  flex: none;
+}
+.cs-a11y-sizes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.cs-a11y-sizes legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cs-a11y-seg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--cs-soft);
+}
+.cs-a11y-seg-opt {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px 7px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--cs-ink-2);
+  transition: background 160ms, color 160ms;
+}
+.cs-a11y-seg-opt input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.cs-a11y-seg-a {
+  font-weight: 700;
+  line-height: 1;
+  height: 22px;
+  display: grid;
+  align-items: end;
+}
+.cs-a11y-seg-l {
+  font-size: 12px;
+}
+.cs-a11y-seg-opt:has(input:checked) {
+  background: var(--cs-paper);
+  color: var(--cs-ink);
+  box-shadow: 0 1px 2px rgb(10 20 30 / 0.12), 0 0 0 1px var(--cs-line);
+}
+.cs-a11y-seg-opt:has(input:focus-visible) {
+  outline: 3px solid var(--cs-focus);
+  outline-offset: 1px;
+}
+
+.cs-a11y-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--cs-line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.cs-a11y-list li + li {
+  border-top: 1px solid var(--cs-line);
+}
+.cs-a11y-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 14px;
+  cursor: pointer;
+}
+.cs-a11y-row:hover {
+  background: var(--cs-soft);
+}
+.cs-a11y-row-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.cs-a11y-row-title {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.cs-a11y-row-hint {
+  font-size: 12.5px;
+  color: var(--cs-ink-2);
+}
+
+/* interruptor: checkbox nativo com role=switch, então teclado e leitor de tela já funcionam */
+.cs-a11y-switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: #8a939e;
+  cursor: pointer;
+  transition: background 160ms;
+}
+.cs-a11y-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cs-a11y-switch:checked {
+  background: var(--cs-brand);
+}
+.cs-a11y-switch:checked::after {
+  transform: translateX(18px);
+}
+.cs-a11y-switch:focus-visible {
+  outline: 3px solid var(--cs-focus);
+  outline-offset: 2px;
+}
+
+.cs-a11y-libras {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--cs-line);
+  border-radius: 14px;
+  background: var(--cs-paper);
+  color: var(--cs-ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.cs-a11y-libras > span:first-child {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #e3efec;
+  color: var(--cs-brand);
+}
+.cs-a11y-libras > span:last-child {
+  display: grid;
+}
+.cs-a11y-libras strong {
+  font-size: 14.5px;
+}
+.cs-a11y-libras span span {
+  font-size: 12.5px;
+  color: var(--cs-ink-2);
+}
+.cs-a11y-libras:hover {
+  background: var(--cs-soft);
+}
+
+.cs-a11y-keys summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 2px 0;
+}
+.cs-a11y-keys dl {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+.cs-a11y-keys dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.cs-a11y-keys dt {
+  white-space: nowrap;
+}
+.cs-a11y-keys dd {
+  margin: 0;
+  color: var(--cs-ink-2);
+  text-align: right;
+}
+.cs-a11y-keys kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--cs-line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--cs-soft);
+  font: 600 12px/1.5 "Geist Mono Variable", ui-monospace, monospace;
+  text-align: center;
+}
+.cs-a11y-note {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--cs-ink-2);
+}
+
+.cs-a11y-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--cs-line);
+}
+.cs-a11y-foot button {
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cs-a11y-reset {
+  border: 1px solid var(--cs-line);
+  background: var(--cs-paper);
+  color: var(--cs-ink);
+}
+.cs-a11y-done {
+  border: 0;
+  background: var(--cs-brand);
+  color: #fff;
+  min-width: 110px;
+}
+.cs-a11y :is(.cs-a11y-close, .cs-a11y-libras, .cs-a11y-foot button, summary):focus-visible {
+  outline: 3px solid var(--cs-focus);
+  outline-offset: 2px;
+}
+
+/* link de pular criado pelo a11y.js nas áreas que não tinham (início e app do banco) */
+.cs-skip {
+  z-index: 2147483001;
+}
+
+/* ---------------------------------------------------------------- régua de leitura */
+
+.cs-ruler {
+  --y: 33vh;
+  --band: 56px;
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  pointer-events: none;
+}
+.cs-ruler-top,
+.cs-ruler-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgb(8 12 18 / 0.55);
+}
+.cs-ruler-top {
+  top: 0;
+  height: max(0px, calc(var(--y) - var(--band) / 2));
+  border-bottom: 3px solid #ffbf00;
+}
+.cs-ruler-bottom {
+  bottom: 0;
+  top: calc(var(--y) + var(--band) / 2);
+  border-top: 3px solid #ffbf00;
+}
+
+/* ---------------------------------------------------------------- tamanho do texto */
+/* As áreas usam px; `zoom` aumenta texto e espaços juntos e o layout se reacomoda. */
+
+html[data-a11y-text] body:not(:has(.az)) > :not(.cs-a11y, .cs-ruler, .skip-link, [vw], script) {
+  zoom: var(--a11y-zoom, 1);
+}
+/* No app do banco o celular já é escalado para caber na tela: aumenta só o que está dentro dele. */
+html[data-a11y-text] .az-page,
+html[data-a11y-text] .az-tabs {
+  zoom: var(--a11y-zoom, 1);
+}
+html[data-a11y-text] .az-tabs {
+  zoom: min(var(--a11y-zoom, 1), 1.15);
+}
+
+/* ---------------------------------------------------------------- reduzir animações */
+
+html[data-a11y-motion] *,
+html[data-a11y-motion] *::before,
+html[data-a11y-motion] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ---------------------------------------------------------------- fonte de leitura fácil */
+
+html[data-a11y-font] body,
+html[data-a11y-font] body :not(svg, svg *, .mono, code, kbd, pre, [vw], [vw] *) {
+  font-family: "Atkinson Hyperlegible", "Verdana", system-ui, sans-serif !important;
+}
+
+/* ---------------------------------------------------------------- espaçamento de leitura (WCAG 1.4.12) */
+
+html[data-a11y-spacing] body :not(svg, svg *, .cs-a11y, .cs-a11y *, [vw], [vw] *) {
+  line-height: 1.5 !important;
+  letter-spacing: 0.12em !important;
+  word-spacing: 0.16em !important;
+}
+html[data-a11y-spacing] body p:not(.cs-a11y *) {
+  margin-bottom: 1em;
+}
+html[data-a11y-spacing] body p:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------------------------------------------------------------- sublinhar links */
+
+html[data-a11y-links] a[href]:not(.skip-link, [class*="btn"], .cs-a11y *) {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 3px !important;
+}
+
+/* ---------------------------------------------------------------- foco reforçado */
+
+html[data-a11y-focus] :focus-visible {
+  outline: 3px solid #ffbf00 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 6px #000 !important;
+  border-radius: 4px;
+}
+
+/* ---------------------------------------------------------------- alto contraste (padrão gov.br/eMAG) */
+
+html[data-a11y-contrast] {
+  color-scheme: dark;
+}
+html[data-a11y-contrast] body,
+html[data-a11y-contrast] body *:not(img, video, picture, canvas, svg *, .cs-ruler, .cs-ruler *, [vw], [vw] *),
+html[data-a11y-contrast] body *::before,
+html[data-a11y-contrast] body *::after {
+  background-color: #000 !important;
+  background-image: none !important;
+  color: #fff !important;
+  border-color: #fff !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+html[data-a11y-contrast] body *::before,
+html[data-a11y-contrast] body *::after {
+  background-color: transparent !important;
+}
+/* pseudo-elementos que são o "polegar" de interruptores e marcadores precisam continuar visíveis */
+html[data-a11y-contrast] .cs-a11y-switch::after {
+  background-color: #fff !important;
+}
+html[data-a11y-contrast] .cs-a11y-switch {
+  outline: 2px solid #fff !important;
+  outline-offset: 0;
+}
+html[data-a11y-contrast] .cs-a11y-switch:checked {
+  background-color: #ffff00 !important;
+}
+html[data-a11y-contrast] .cs-a11y-switch:checked::after {
+  background-color: #000 !important;
+}
+html[data-a11y-contrast] .cs-a11y-seg-opt:has(input:checked) {
+  outline: 3px solid #ffff00 !important;
+  outline-offset: -3px;
+}
+html[data-a11y-contrast] .cs-a11y-seg-opt:has(input:checked) * {
+  color: #ffff00 !important;
+}
+html[data-a11y-contrast] a[href],
+html[data-a11y-contrast] a[href] * {
+  color: #ffff00 !important;
+}
+html[data-a11y-contrast] a[href]:not([class*="btn"]) {
+  text-decoration: underline !important;
+}
+html[data-a11y-contrast] :is(button, [role="button"], .btn, input, select, textarea):not(.cs-a11y-switch, [type="radio"], [type="checkbox"]) {
+  outline: 1px solid #fff;
+  outline-offset: -1px;
+}
+html[data-a11y-contrast] :is(.btn-primary, [aria-current="page"], [aria-pressed="true"], [aria-selected="true"]) {
+  outline: 2px solid #ffff00 !important;
+  outline-offset: -2px;
+}
+html[data-a11y-contrast] ::placeholder {
+  color: #c8c8c8 !important;
+  opacity: 1;
+}
+html[data-a11y-contrast] :focus-visible {
+  outline: 3px solid #ffff00 !important;
+  outline-offset: 2px !important;
+}
+html[data-a11y-contrast] img {
+  filter: grayscale(0.15) contrast(1.05);
+}
+html[data-a11y-contrast] .cs-a11y-panel::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+/* ---------------------------------------------------------------- modo de cores forçadas do Windows */
+
+@media (forced-colors: active) {
+  .cs-a11y-fab,
+  .cs-a11y-switch,
+  .cs-a11y-seg-opt:has(input:checked) {
+    border: 2px solid ButtonText;
+  }
+  .cs-a11y-switch:checked::after {
+    background: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-a11y-panel[open] {
+    animation: none;
+  }
+  .cs-a11y-fab,
+  .cs-a11y-switch::after {
+    transition: none;
+  }
+}
+
+@media print {
+  .cs-a11y-fab,
+  .cs-ruler,
+  [vw] {
+    display: none !important;
+  }
+}
+
+/* destino do "Pular para o conteúdo": recebe o foco sem desenhar contorno na tela inteira */
+main[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* avisos (toasts) da loja e do painel sobem para não ficarem sob o botão flutuante */
+body:has(.cs-a11y-fab) .toasts {
+  bottom: 80px;
+}

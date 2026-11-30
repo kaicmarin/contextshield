@@ -209,7 +209,7 @@ function paintShell() {
   const app = el(
     "div",
     { class: "az-app", "data-az-app": "", "data-tabs": showTabs ? "true" : "false" },
-    el("main", { class: "az-scroll" }, el("div", { class: "az-page" }, pageHost)),
+    el("main", { id: "conteudo", class: "az-scroll", tabindex: "-1" }, el("div", { class: "az-page" }, pageHost)),
     showTabs
       ? el(
           "nav",
