@@ -699,6 +699,7 @@ function daily(dailyRows) {
 
 let queueText = "";
 function queue(search) {
+  const currentPath = location.pathname + location.search;
   lastSearch.tx = location.search;
   const status = search.get("status") ?? "";
   const q = search.get("q") ?? "";
@@ -774,7 +775,14 @@ function queue(search) {
             { class: "o-search-field", role: "search", onSubmit: (e) => { e.preventDefault(); set({ q: queueText.trim() }); } },
             icon("search", { size: 16 }),
             el("label", { class: "sr-only", for: "q" }, "Buscar transações"),
-            el("input", { id: "q", class: "input", placeholder: "Id, cliente, item ou regra", value: queueText, onInput: (e) => { queueText = e.target.value; if (!e.target.value) set({ q: "" }); }, onBlur: () => queueText.trim() !== q && set({ q: queueText.trim() }) }),
+            el("input", {
+              id: "q", class: "input", placeholder: "Id, cliente, item ou regra", value: queueText,
+              onInput: (e) => { queueText = e.target.value; if (!e.target.value) set({ q: "" }); },
+              onBlur: () => {
+                const value = queueText.trim();
+                if (location.pathname + location.search === currentPath && value !== q) set({ q: value });
+              },
+            }),
           ),
         ),
         rows.length === 0

@@ -49,6 +49,10 @@ function timelineItem(ev, onSelectModel, onOpenReport) {
   if (ev.latencyMs != null) details.push(el("span", {}, `${Number(ev.latencyMs).toFixed(1)} ms`));
   if (ev.experimentId) details.push(el("span", {}, `Exp. ${ev.experimentId}`));
   if (ev.studyId) details.push(el("span", {}, `Estudo ${ev.studyId}`));
+  const actions = [
+    ev.modelId ? button({ size: "sm", onClick: () => onSelectModel(ev.modelId) }, `Modelo ${ev.modelId}`) : null,
+    ev.reportHref ? button({ size: "sm", onClick: () => onOpenReport(ev) }, "Ver relatório") : null,
+  ].filter(Boolean);
   return el("li", { class: "ml-tl-item", "data-event-key": ev.key },
     el("div", { class: "ml-tl-dot" }),
     el("div", { class: "ml-tl-body" },
@@ -61,8 +65,7 @@ function timelineItem(ev, onSelectModel, onOpenReport) {
       details.length ? el("div", { class: "ml-tl-meta" }, ...details) : null,
       ev.error ? el("p", { class: "ml-tl-error" }, ev.error) : null,
       ev.probabilityNote ? el("p", { class: "muted small" }, ev.probabilityNote) : null,
-      ev.modelId ? button({ size: "sm", onClick: () => onSelectModel(ev.modelId) }, `Modelo ${ev.modelId}`) : null,
-      ev.reportHref ? button({ size: "sm", onClick: () => onOpenReport(ev) }, "Ver relatório") : null,
+      actions.length ? el("div", { class: "row ml-tl-actions" }, actions) : null,
     ),
   );
 }
