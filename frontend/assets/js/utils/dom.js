@@ -95,7 +95,9 @@ export function on(target, type, fn, opts) {
   return () => target.removeEventListener(type, fn, opts);
 }
 
+/** Movimento reduzido: preferência do sistema ou "Reduzir animações" no painel de acessibilidade. */
 export function reducedMotion() {
+  if (typeof document !== "undefined" && document.documentElement.dataset.a11yMotion === "on") return true;
   return typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 

@@ -196,7 +196,7 @@ document.body.append(
     ),
     el(
       "main",
-      {},
+      { id: "conteudo", tabindex: "-1" },
       el(
         "section",
         { class: "hero", "aria-labelledby": "hero-title" },

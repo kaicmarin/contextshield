@@ -12,7 +12,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-const files = [...walk("assets/js"), "server.mjs", "scripts/unit.mjs", "scripts/smoke.mjs", "scripts/e2e.mjs", "scripts/a11y.mjs", "scripts/browser.mjs"];
+const files = [...walk("assets/js"), "server.mjs", "scripts/unit.mjs", "scripts/smoke.mjs", "scripts/e2e.mjs", "scripts/a11y.mjs", "scripts/a11y-panel.mjs", "scripts/browser.mjs"];
 let failed = 0;
 for (const file of files) {
   const result = spawnSync(process.execPath, ["--check", file], { stdio: "inherit" });
