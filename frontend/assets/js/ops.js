@@ -1,7 +1,7 @@
 import { api, ApiError, getSession, login, onSession, setSession } from "./api/client.js";
 import { createRouter } from "./router.js";
 import { button, changePasswordForm, dialog, empty, errorNotice, field, loginForm, notice, pill, skeleton, tabs, toast, txPill } from "./ui.js";
-import { el, replace } from "./utils/dom.js";
+import { el, reducedMotion, replace } from "./utils/dom.js";
 import { BAND, BAND_TONE, brl, CHANNEL, dateTime, DECISION, ENTITY_KIND, INCIDENT_STATUS, INCIDENT_TYPE, ms, ORIGIN, relative, setTitle, SOURCE, STATUS, STATUS_ICON } from "./utils/format.js";
 import { icon, mark } from "./utils/icons.js";
 import { disposeLabActivityMount, labPage, policiesPage, rulesPage } from "./ops-lab.js?v=11";
@@ -1158,7 +1158,6 @@ const IX_GRAPH_CAP = 24;
 const IX_W = 960;
 const IX_H = 620;
 const IX_REFRESH_MS = 30000;
-const IX_STEP_MS = 3600;
 let intelCache = null;
 
 const ixClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -1297,8 +1296,9 @@ function intelligence(search) {
   let loadedAt = intelCache?.at ?? null;
   let failed = null;
   let detailId = null;
-  const saved = history.state?.intelPlayback;
-  const playback = new Map(saved ? [[saved.focus, saved.node]] : []);
+  let disposeMap;
+  const previousFocus = history.state?.intelAnimation;
+  const played = new Set(previousFocus == null ? [] : [previousFocus]);
 
   const sync = () => {
     const p = new URLSearchParams();
@@ -1464,21 +1464,25 @@ function intelligence(search) {
   };
 
   const paintDetail = (focus) => {
+    disposeMap?.();
     const graph = ixGraph(list, focus);
     const linksBox = el("section", { class: "panel panel-flush ix-links", "aria-label": "Ligações" });
     const paintLinks = () => ixKeepFocus(linksBox, () => linksBox.replaceChildren(...ixLinks(graph, st, paintLinks, pick)));
     paintLinks();
-    const remember = (node) => {
-      playback.set(focus.id, node);
+    const remember = () => {
+      played.add(focus.id);
       try {
-        history.replaceState({ ...history.state, intelPlayback: { focus: focus.id, node } }, "");
-      } catch { /* ainda mantém a posição na página atual */ }
+        history.replaceState({ ...history.state, intelAnimation: focus.id }, "");
+      } catch { /* mantém a informação na página atual */ }
     };
-    detail.replaceChildren(ixFocusCard(focus), ixBoard(graph, pick, playback.get(focus.id), remember), linksBox);
+    const map = ixBoard(graph, pick, played.has(focus.id), remember);
+    disposeMap = map.dispose;
+    detail.replaceChildren(ixFocusCard(focus), map.content, linksBox);
   };
 
   const paintMain = () => {
     if (failed && !list.length) {
+      disposeMap?.();
       main.replaceChildren(pageError(failed, () => refresh(false)));
       return;
     }
@@ -1487,12 +1491,14 @@ function intelligence(search) {
       return;
     }
     if (!list.length) {
+      disposeMap?.();
       detailId = null;
       main.replaceChildren(el("div", { class: "o-empty" }, icon("network", { size: 22 }), el("strong", {}, "Ainda não há entidades mapeadas"), el("span", {}, "Quando um relato citar telefone, link, conta ou vendedor, o mapa aparece aqui.")));
       return;
     }
     const rows = ixRows(list, st);
     if (!rows.length) {
+      disposeMap?.();
       detailId = null;
       main.replaceChildren(el("div", { class: "o-empty" }, icon("search", { size: 22 }), el("strong", {}, "Nenhuma entidade com esses filtros"), el("span", {}, "Tente outro termo ou remova um dos filtros."), button({ size: "sm", onClick: clear }, "Limpar filtros")));
       return;
@@ -1562,7 +1568,10 @@ function intelligence(search) {
   paintAll();
   if (!intelCache || Date.now() - intelCache.at > IX_REFRESH_MS / 2) refresh(true);
   const timer = setInterval(() => {
-    if (!box.isConnected) return clearInterval(timer);
+    if (!box.isConnected) {
+      disposeMap?.();
+      return clearInterval(timer);
+    }
     paintStamp();
     if (!document.hidden) refresh(true);
   }, IX_REFRESH_MS);
@@ -1687,7 +1696,7 @@ function ixLinks(graph, st, repaint, pick) {
   ];
 }
 
-function ixBoard(graph, onPick, savedNode, remember) {
+function ixBoard(graph, onPick, played, remember) {
   const focus = graph.focus;
   const board = el("div", { class: "og ix-board", tabindex: "0", role: "group", "aria-label": `Mapa de ligações de ${focus.value}. Setas movem, mais e menos aproximam, zero centraliza.` });
   const tip = el("div", { class: "og-tip", hidden: true });
@@ -1703,15 +1712,18 @@ function ixBoard(graph, onPick, savedNode, remember) {
       .map((edge) => {
         const a = pos.get(edge.from);
         const b = pos.get(edge.to);
-        return a && b ? el("line", { class: `og-edge${edge.hot ? " is-on" : ""}`, x1: a.x.toFixed(1), y1: a.y.toFixed(1), x2: b.x.toFixed(1), y2: b.y.toFixed(1), "data-from": edge.from, "data-to": edge.to }) : null;
+        return a && b ? el("line", { class: `og-edge${edge.hot ? " is-on" : ""}`, x1: a.x.toFixed(1), y1: a.y.toFixed(1), x2: b.x.toFixed(1), y2: b.y.toFixed(1), pathLength: "100", "data-from": edge.from, "data-to": edge.to }) : null;
       })
       .filter(Boolean),
     ...graph.nodes.map((n) => radialNode(n, n.id === graph.selected)),
   );
 
-  const apply = () => {
-    pan.setAttribute("transform", `translate(${view.x.toFixed(1)} ${view.y.toFixed(1)}) scale(${view.scale.toFixed(3)})`);
-    level.textContent = `${Math.round(view.scale * 100)}%`;
+  const apply = (next = view) => {
+    view = next;
+    const transform = `translate(${view.x.toFixed(1)} ${view.y.toFixed(1)}) scale(${view.scale.toFixed(3)})`;
+    if (pan.getAttribute("transform") !== transform) pan.setAttribute("transform", transform);
+    const percent = `${Math.round(view.scale * 100)}%`;
+    if (level.textContent !== percent) level.textContent = percent;
   };
   const geo = () => {
     const r = svg.getBoundingClientRect();
@@ -1719,22 +1731,24 @@ function ixBoard(graph, onPick, savedNode, remember) {
     return { r, k, ox: (r.width - IX_W * k) / 2, oy: (r.height - IX_H * k) / 2 };
   };
   const zoomAt = (factor, cx = IX_W / 2, cy = IX_H / 2) => {
+    player?.stop();
     const scale = ixClamp(view.scale * factor, 0.5, 2.6);
     const f = scale / view.scale;
     view = { scale, x: cx - (cx - view.x) * f, y: cy - (cy - view.y) * f };
     apply();
   };
   const move = (dx, dy) => {
+    player?.stop();
     view = { ...view, x: ixClamp(view.x + dx, -IX_W, IX_W), y: ixClamp(view.y + dy, -IX_H, IX_H) };
     apply();
   };
   const reset = () => {
-    view = { x: 0, y: 0, scale: 1 };
-    apply();
+    player?.stop();
+    apply({ x: 0, y: 0, scale: 1 });
   };
-  const player = graph.shown ? ixPlayback(graph, pan, savedNode, remember) : null;
+  const player = graph.shown ? ixAnimation(graph, board, pan, played, remember, apply) : null;
   const activate = (node) => {
-    player?.pause();
+    player?.stop();
     if (node.dataset.kind === "entity") onPick(node.dataset.id);
     else if (node.dataset.href) go(node.dataset.href);
   };
@@ -1774,13 +1788,13 @@ function ixBoard(graph, onPick, savedNode, remember) {
   }, { passive: false });
   board.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || e.target.closest(".og-tools")) return;
+    player?.stop();
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: view.x, oy: view.y, moved: false, node: e.target.closest(".og-node") };
   });
   board.addEventListener("pointermove", (e) => {
     if (!drag) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
     if (!drag.moved) {
-      player?.pause();
       drag.moved = true;
       board.setPointerCapture?.(drag.id);
       board.classList.add("is-panning");
@@ -1811,6 +1825,7 @@ function ixBoard(graph, onPick, savedNode, remember) {
   board.addEventListener("focusin", (e) => {
     const node = e.target.closest?.(".og-node");
     if (!node) return;
+    if (node.matches(":focus-visible")) player?.stop();
     paintHot(node.dataset.id);
     showTip(node);
   });
@@ -1860,10 +1875,12 @@ function ixBoard(graph, onPick, savedNode, remember) {
   );
   if (graph.shown === 0) board.append(el("p", { class: "og-solo" }, "Nada ligado a esta entidade ainda."));
   apply();
-  return player ? el("div", { class: "ix-map" }, board, player.controls) : board;
+  return player
+    ? { content: el("div", { class: "ix-map" }, player.controls, board), dispose: player.dispose }
+    : { content: board };
 }
 
-function ixPlayback(graph, pan, savedNode, remember) {
+function ixAnimation(graph, board, pan, played, remember, apply) {
   const { focus } = graph;
   const related = graph.nodes.filter((node) => node.id !== focus.id);
   const steps = [
@@ -1875,15 +1892,26 @@ function ixPlayback(graph, pan, savedNode, remember) {
   const nodes = [...pan.querySelectorAll(".og-node")];
   const edges = [...pan.querySelectorAll(".og-edge")];
   const caption = el("p", { class: "og-caption", "aria-live": "polite", "aria-atomic": "true" });
-  const play = button({ size: "sm", variant: "primary", onClick: toggle }, "Reproduzir conexões");
-  const next = button({ size: "sm", onClick: () => { pause(); show(index + 1); } }, "Próximo");
-  const restart = button({ size: "sm", onClick: () => { pause(); show(0); } }, "Reiniciar");
-  const controls = el("div", { class: "panel og-playback", role: "group", "aria-label": "Reprodução das conexões" },
-    el("div", { class: "row og-playback-actions" }, play, next, restart),
+  const play = button({ size: "sm", onClick: () => frame === null ? start() : finish(false) });
+  const label = play.querySelector(".btn-label");
+  const controls = el("div", { class: "panel og-playback", role: "group", "aria-label": "Animação das conexões" },
     caption,
+    play,
   );
-  let index = steps.findIndex((node) => node.id === savedNode);
-  let timer = null;
+  const overview = { x: 0, y: 0, scale: 1 };
+  const stepMs = Math.max(780, Math.min(1700, 17000 / steps.length));
+  const glideMs = 560;
+  const observer = !played && !reducedMotion() && typeof IntersectionObserver !== "undefined"
+    ? new IntersectionObserver(([entry]) => {
+        if (board.isConnected && entry.isIntersecting && entry.intersectionRatio >= 0.5 && !document.hidden && !reducedMotion()) start();
+      }, { threshold: 0.5 })
+    : null;
+  let index = 0;
+  let previousTime;
+  let elapsed = 0;
+  let frame = null;
+  let animate = false;
+  observer?.observe(board);
 
   function describe(node) {
     if (node.id === focus.id) return `Entidade em foco: ${focus.value}.`;
@@ -1894,54 +1922,90 @@ function ixPlayback(graph, pan, savedNode, remember) {
     return `${node.label} e ${focus.value} aparecem no mesmo registro de ${origin}.`;
   }
 
-  function paint() {
-    const node = steps[index];
-    for (const element of nodes) {
-      element.classList.toggle("is-step", element.dataset.id === node?.id);
-      element.classList.toggle("is-step-muted", !!node && element.dataset.id !== node.id && element.dataset.id !== focus.id);
+  function highlight(node) {
+    for (const element of [...nodes, ...edges]) {
+      const id = element.dataset.to ?? element.dataset.id;
+      element.classList.toggle("is-step", id === node?.id);
+      element.classList.toggle("is-step-muted", !!node && id !== node.id && id !== focus.id);
     }
-    for (const edge of edges) {
-      edge.classList.toggle("is-step", edge.dataset.to === node?.id);
-      edge.classList.toggle("is-step-muted", !!node && edge.dataset.to !== node.id);
+    if (node) caption.textContent = `${index + 1} de ${steps.length} · ${describe(node)}`;
+  }
+
+  function camera(node) {
+    if (!node || node.id === focus.id) return overview;
+    const scale = 1.12;
+    return {
+      scale,
+      x: (1 - scale) * focus.x - 0.22 * (node.x - focus.x),
+      y: (1 - scale) * focus.y - 0.22 * (node.y - focus.y),
+    };
+  }
+
+  function draw(time) {
+    if (!board.isConnected) return dispose();
+    if (previousTime !== undefined) elapsed += Math.min(time - previousTime, 50);
+    previousTime = time;
+    const returning = index === steps.length;
+    if (returning && (elapsed >= glideMs || !animate)) return finish(true);
+    if (!returning && elapsed >= stepMs) {
+      index += 1;
+      elapsed -= stepMs;
+      highlight(steps[index]);
     }
-    const atEnd = index === steps.length - 1;
-    play.textContent = timer !== null ? "Pausar" : index < 0 ? "Reproduzir conexões" : atEnd ? "Reproduzir novamente" : "Retomar";
-    next.disabled = atEnd;
-    restart.disabled = index < 0;
-    caption.textContent = node ? `${index + 1} de ${steps.length} · ${describe(node)}` : "Reproduza as ligações exibidas no mapa.";
-  }
-
-  function show(step) {
-    index = Math.min(step, steps.length - 1);
-    remember(steps[index].id);
-    paint();
-  }
-
-  function pause() {
-    if (timer === null) return;
-    clearInterval(timer);
-    timer = null;
-    paint();
-  }
-
-  function toggle() {
-    if (timer !== null) {
-      pause();
-      return;
+    if (animate) {
+      const from = camera(steps[index - 1]);
+      const to = camera(steps[index]);
+      const progress = Math.min(elapsed / glideMs, 1);
+      const eased = progress * progress * (3 - 2 * progress);
+      apply({
+        x: from.x + (to.x - from.x) * eased,
+        y: from.y + (to.y - from.y) * eased,
+        scale: from.scale + (to.scale - from.scale) * eased,
+      });
     }
-    if (index < 0 || index === steps.length - 1) show(0);
-    timer = setInterval(() => {
-      if (!controls.isConnected || document.hidden || index === steps.length - 1) {
-        pause();
-        return;
-      }
-      show(index + 1);
-    }, IX_STEP_MS);
-    paint();
+    frame = requestAnimationFrame(draw);
   }
 
-  paint();
-  return { controls, pause };
+  function start() {
+    dispose();
+    remember();
+    index = 0;
+    previousTime = undefined;
+    elapsed = 0;
+    animate = !reducedMotion();
+    apply(overview);
+    board.classList.toggle("is-animating", animate);
+    highlight(steps[0]);
+    label.textContent = "Pular animação";
+    frame = requestAnimationFrame(draw);
+  }
+
+  function dispose() {
+    observer?.disconnect();
+    observer?.takeRecords();
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+  }
+
+  function finish(completed, keepView = false) {
+    dispose();
+    board.classList.remove("is-animating");
+    highlight(null);
+    if (!keepView) apply(overview);
+    caption.textContent = completed ? "Animação concluída." : "Mapa pronto para explorar.";
+    label.textContent = "Repetir";
+  }
+
+  caption.textContent = played ? "Mapa de ligações" : "Animação das ligações";
+  label.textContent = played ? "Repetir" : "Reproduzir";
+  return {
+    controls,
+    dispose,
+    stop() {
+      if (frame !== null) finish(false, true);
+      else dispose();
+    },
+  };
 }
 
 function radialNode(n, on) {
@@ -1958,6 +2022,7 @@ function radialNode(n, on) {
     "data-kind": n.kind,
     "data-href": n.href || null,
   });
+  group.append(el("circle", { class: "og-pulse", r: String(radius + 3), "aria-hidden": "true" }));
   group.append(el("circle", { class: "og-dot", r: String(radius) }));
   if (n.kind !== "tx") group.append(el("circle", { class: `og-pip${n.hot ? " is-hot" : ""}`, cx: String(radius * 0.68), cy: String(-radius * 0.68), r: "5" }));
   const holder = document.createElementNS("http://www.w3.org/2000/svg", "foreignObject");
