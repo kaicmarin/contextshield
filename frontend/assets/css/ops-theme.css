@@ -1382,26 +1382,19 @@ a.o-kpi:hover,
 .og-hint { position: absolute; right: 14px; bottom: 12px; z-index: 1; max-width: 46%; margin: 0; text-align: right; color: var(--ink-3); font-size: 12px; pointer-events: none; }
 .og-solo { position: absolute; inset: auto 0 22% 0; margin: 0; text-align: center; color: var(--ink-3); pointer-events: none; }
 
-.ix-map { display: grid; gap: 12px; min-width: 0; }
-.og-playback { display: grid; gap: 10px; --pad: 14px; }
-.og-playback-actions { gap: 8px; }
-.og-caption { color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
-.og-node.is-step-muted:not(.is-hot):not(:focus-visible),
-.og-edge.is-step-muted:not(.is-hot) { opacity: 0.46; }
-.og-edge.is-step {
-  stroke: #8eb7ff;
-  stroke-width: 3;
-  opacity: 1;
-  animation: og-reveal 420ms var(--ease-out) both;
+.og-video { display: grid; gap: 12px; min-width: 0; }
+.og-video-head { justify-content: space-between; }
+.og-video-head h2 { font-size: 16px; }
+.og-caption { color: var(--ink-2); font-size: 13px; }
+.og-caption:empty { display: none; }
+.og-video-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: #0b1019;
 }
-.og-node.is-step { opacity: 1; }
-.og-node.is-step .og-dot { stroke: #e5efff; stroke-width: 4; }
-@keyframes og-reveal {
-  from { opacity: 0.28; stroke-width: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .og-edge.is-step { animation: none; }
-}
+.og-video [hidden] { display: none; }
 
 /* tabela de ligações */
 .ix-links { padding: 0; overflow: hidden; }

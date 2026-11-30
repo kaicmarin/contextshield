@@ -4,6 +4,7 @@ import { button, changePasswordForm, dialog, empty, errorNotice, field, loginFor
 import { el, replace } from "./utils/dom.js";
 import { BAND, BAND_TONE, brl, CHANNEL, dateTime, DECISION, ENTITY_KIND, INCIDENT_STATUS, INCIDENT_TYPE, ms, ORIGIN, relative, setTitle, SOURCE, STATUS, STATUS_ICON } from "./utils/format.js";
 import { icon, mark } from "./utils/icons.js";
+import { clearIntelVideo, createIntelVideo } from "./intel-video.js";
 import { disposeLabActivityMount, labPage, policiesPage, rulesPage } from "./ops-lab.js?v=11";
 
 const ATTENTION = ["INTERVENTION", "CONTEXT_REQUIRED", "ANALYZING", "BLOCKED"];
@@ -1158,8 +1159,8 @@ const IX_GRAPH_CAP = 24;
 const IX_W = 960;
 const IX_H = 620;
 const IX_REFRESH_MS = 30000;
-const IX_STEP_MS = 3600;
 let intelCache = null;
+let disposeIntel = null;
 
 const ixClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const ixPlural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -1297,8 +1298,8 @@ function intelligence(search) {
   let loadedAt = intelCache?.at ?? null;
   let failed = null;
   let detailId = null;
-  const saved = history.state?.intelPlayback;
-  const playback = new Map(saved ? [[saved.focus, saved.node]] : []);
+  let video = null;
+  disposeIntel = () => { video?.dispose(); video = null; };
 
   const sync = () => {
     const p = new URLSearchParams();
@@ -1468,13 +1469,9 @@ function intelligence(search) {
     const linksBox = el("section", { class: "panel panel-flush ix-links", "aria-label": "Ligações" });
     const paintLinks = () => ixKeepFocus(linksBox, () => linksBox.replaceChildren(...ixLinks(graph, st, paintLinks, pick)));
     paintLinks();
-    const remember = (node) => {
-      playback.set(focus.id, node);
-      try {
-        history.replaceState({ ...history.state, intelPlayback: { focus: focus.id, node } }, "");
-      } catch { /* ainda mantém a posição na página atual */ }
-    };
-    detail.replaceChildren(ixFocusCard(focus), ixBoard(graph, pick, playback.get(focus.id), remember), linksBox);
+    video?.dispose();
+    video = graph.shown ? createIntelVideo(graph) : null;
+    replace(detail, ixFocusCard(focus), ixBoard(graph, pick, () => video?.pause()), video?.panel, linksBox);
   };
 
   const paintMain = () => {
@@ -1487,12 +1484,16 @@ function intelligence(search) {
       return;
     }
     if (!list.length) {
+      video?.dispose();
+      video = null;
       detailId = null;
       main.replaceChildren(el("div", { class: "o-empty" }, icon("network", { size: 22 }), el("strong", {}, "Ainda não há entidades mapeadas"), el("span", {}, "Quando um relato citar telefone, link, conta ou vendedor, o mapa aparece aqui.")));
       return;
     }
     const rows = ixRows(list, st);
     if (!rows.length) {
+      video?.dispose();
+      video = null;
       detailId = null;
       main.replaceChildren(el("div", { class: "o-empty" }, icon("search", { size: 22 }), el("strong", {}, "Nenhuma entidade com esses filtros"), el("span", {}, "Tente outro termo ou remova um dos filtros."), button({ size: "sm", onClick: clear }, "Limpar filtros")));
       return;
@@ -1538,6 +1539,7 @@ function intelligence(search) {
     refreshBtn.setAttribute("aria-busy", "true");
     try {
       const next = await loadIntel();
+      if (!box.isConnected) return;
       failed = null;
       loadedAt = next.at;
       if (next.stamp !== stamp || !list.length) {
@@ -1687,7 +1689,7 @@ function ixLinks(graph, st, repaint, pick) {
   ];
 }
 
-function ixBoard(graph, onPick, savedNode, remember) {
+function ixBoard(graph, onPick, pauseVideo) {
   const focus = graph.focus;
   const board = el("div", { class: "og ix-board", tabindex: "0", role: "group", "aria-label": `Mapa de ligações de ${focus.value}. Setas movem, mais e menos aproximam, zero centraliza.` });
   const tip = el("div", { class: "og-tip", hidden: true });
@@ -1732,9 +1734,8 @@ function ixBoard(graph, onPick, savedNode, remember) {
     view = { x: 0, y: 0, scale: 1 };
     apply();
   };
-  const player = graph.shown ? ixPlayback(graph, pan, savedNode, remember) : null;
   const activate = (node) => {
-    player?.pause();
+    pauseVideo();
     if (node.dataset.kind === "entity") onPick(node.dataset.id);
     else if (node.dataset.href) go(node.dataset.href);
   };
@@ -1780,7 +1781,6 @@ function ixBoard(graph, onPick, savedNode, remember) {
     if (!drag) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
     if (!drag.moved) {
-      player?.pause();
       drag.moved = true;
       board.setPointerCapture?.(drag.id);
       board.classList.add("is-panning");
@@ -1860,88 +1860,7 @@ function ixBoard(graph, onPick, savedNode, remember) {
   );
   if (graph.shown === 0) board.append(el("p", { class: "og-solo" }, "Nada ligado a esta entidade ainda."));
   apply();
-  return player ? el("div", { class: "ix-map" }, board, player.controls) : board;
-}
-
-function ixPlayback(graph, pan, savedNode, remember) {
-  const { focus } = graph;
-  const related = graph.nodes.filter((node) => node.id !== focus.id);
-  const steps = [
-    graph.nodes[0],
-    ...related.filter((node) => node.kind === "incident"),
-    ...related.filter((node) => node.kind === "entity"),
-    ...related.filter((node) => node.kind === "tx"),
-  ];
-  const nodes = [...pan.querySelectorAll(".og-node")];
-  const edges = [...pan.querySelectorAll(".og-edge")];
-  const caption = el("p", { class: "og-caption", "aria-live": "polite", "aria-atomic": "true" });
-  const play = button({ size: "sm", variant: "primary", onClick: toggle }, "Reproduzir conexões");
-  const next = button({ size: "sm", onClick: () => { pause(); show(index + 1); } }, "Próximo");
-  const restart = button({ size: "sm", onClick: () => { pause(); show(0); } }, "Reiniciar");
-  const controls = el("div", { class: "panel og-playback", role: "group", "aria-label": "Reprodução das conexões" },
-    el("div", { class: "row og-playback-actions" }, play, next, restart),
-    caption,
-  );
-  let index = steps.findIndex((node) => node.id === savedNode);
-  let timer = null;
-
-  function describe(node) {
-    if (node.id === focus.id) return `Entidade em foco: ${focus.value}.`;
-    if (node.kind === "incident") return `O relato ${node.label} cita esta entidade.`;
-    if (node.kind === "tx") return `Esta entidade está ligada à compra ${node.label}.`;
-    const shared = node.entity.incidentIds.some((id) => focus.incidentIds.includes(id));
-    const origin = shared ? "relato" : "compra";
-    return `${node.label} e ${focus.value} aparecem no mesmo registro de ${origin}.`;
-  }
-
-  function paint() {
-    const node = steps[index];
-    for (const element of nodes) {
-      element.classList.toggle("is-step", element.dataset.id === node?.id);
-      element.classList.toggle("is-step-muted", !!node && element.dataset.id !== node.id && element.dataset.id !== focus.id);
-    }
-    for (const edge of edges) {
-      edge.classList.toggle("is-step", edge.dataset.to === node?.id);
-      edge.classList.toggle("is-step-muted", !!node && edge.dataset.to !== node.id);
-    }
-    const atEnd = index === steps.length - 1;
-    play.textContent = timer !== null ? "Pausar" : index < 0 ? "Reproduzir conexões" : atEnd ? "Reproduzir novamente" : "Retomar";
-    next.disabled = atEnd;
-    restart.disabled = index < 0;
-    caption.textContent = node ? `${index + 1} de ${steps.length} · ${describe(node)}` : "Reproduza as ligações exibidas no mapa.";
-  }
-
-  function show(step) {
-    index = Math.min(step, steps.length - 1);
-    remember(steps[index].id);
-    paint();
-  }
-
-  function pause() {
-    if (timer === null) return;
-    clearInterval(timer);
-    timer = null;
-    paint();
-  }
-
-  function toggle() {
-    if (timer !== null) {
-      pause();
-      return;
-    }
-    if (index < 0 || index === steps.length - 1) show(0);
-    timer = setInterval(() => {
-      if (!controls.isConnected || document.hidden || index === steps.length - 1) {
-        pause();
-        return;
-      }
-      show(index + 1);
-    }, IX_STEP_MS);
-    paint();
-  }
-
-  paint();
-  return { controls, pause };
+  return board;
 }
 
 function radialNode(n, on) {
@@ -2343,6 +2262,8 @@ function loginScreen() {
 }
 
 async function render(loc) {
+  disposeIntel?.();
+  disposeIntel = null;
   if (!session()) {
     loginScreen();
     if (!shell.parentElement) document.body.append(shell);
@@ -2654,6 +2575,7 @@ function mount() {
   onSession(() => {
     txs = null;
     intelCache = null;
+    clearIntelVideo();
     router.start();
   });
   document.addEventListener("keydown", (e) => {
