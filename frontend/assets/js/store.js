@@ -2,7 +2,7 @@ import { api, getSession, onSession, setSession } from "./api/client.js";
 import { addLine, cartState, loadProducts, onCart, reloadProducts, setQty } from "./cart.js";
 import { arrivalDate, CURATED, cutOf, FEATURE_ID, fold, HERO_ID, installmentText, productNo, rating, searchProducts, SORTS, sortProducts, specsOf, tintOf } from "./catalog.js";
 import { createRouter } from "./router.js";
-import { createCheckout, orderView } from "./store-flow.js";
+import { createCheckout, DEMO_OWNER, orderView } from "./store-flow.js";
 import { cardSkeleton, plate, priceBlock, productCard, qtyControl, ratingEl, storeError, wordmark } from "./store-parts.js";
 import { changePasswordForm, loginForm, statusPill } from "./ui.js";
 import { el, reducedMotion } from "./utils/dom.js";
@@ -26,6 +26,7 @@ const HELP_NAV = [
 let cats = null;
 let router;
 let checkout;
+let checkoutCustomerId;
 let menu = false;
 let said = "";
 let inFlight = 0;
@@ -893,7 +894,11 @@ function productPage(id) {
 }
 
 async function checkoutPage(search) {
-  if (!checkout) checkout = createCheckout(session, go);
+  const customerId = session()?.user.customerId;
+  if (!checkout || checkoutCustomerId !== customerId) {
+    checkout = createCheckout(session, go);
+    checkoutCustomerId = customerId;
+  }
   setTitle(checkout.title(search));
   const node = el("div", { "aria-busy": "true" });
   const gen = renderGen;
@@ -930,6 +935,7 @@ function passwordPage() {
 function loginPage(search) {
   setTitle("Entrar · NEXA");
   const next = search.get("next") || "/loja/carrinho";
+  const demoOwner = DEMO_OWNER[search.get("contaDemo")];
   return el(
     "div",
     { class: "nx-auth nx-wrap" },
@@ -939,7 +945,9 @@ function loginPage(search) {
       loginForm({
         area: "customer",
         heading: el("h1", { class: "nx-h2" }, "Entrar na ", wordmark("nx-wordmark-inline")),
-        intro: "Use a mesma conta do app Aureon. O cartão da conta já aparece no pagamento.",
+        intro: demoOwner
+          ? `Entre com a conta de demonstração ${demoOwner.of} e selecione o cenário no carrinho.`
+          : "Use a mesma conta do app Aureon. O cartão da conta já aparece no pagamento.",
         suggestions: [
           { label: "Ana", email: "ana.martins@correio.example" },
           { label: "Mariana", email: "mariana.rocha@correio.example" },

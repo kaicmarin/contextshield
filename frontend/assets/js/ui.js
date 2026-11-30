@@ -207,7 +207,7 @@ export function dialog({ title, onClose, body }) {
 }
 
 export function loginForm({ area, heading, intro, suggestions, onDone, buttonClass, passwordHint }) {
-  let email = suggestions[0]?.email ?? "";
+  let email = area === "customer" ? "" : suggestions[0]?.email ?? "";
   let password = "";
   let busy = false;
   let error = null;
@@ -286,8 +286,7 @@ export function loginForm({ area, heading, intro, suggestions, onDone, buttonCla
                       size: "sm",
                       onClick: () => {
                         email = s.email;
-                        const demo = demoPasswordFor(s.email);
-                        if (demo) password = demo;
+                        password = demoPasswordFor(s.email);
                         draw();
                       },
                     },

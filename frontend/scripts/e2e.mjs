@@ -17,6 +17,14 @@ const step = (s) => console.log("✓", s);
 await page.goto(BASE + "/loja/carrinho");
 await page.getByText("Cenários da apresentação").click();
 await page.getByText("Possível indução").click();
+await page.waitForURL(/\/loja\/entrar\?/);
+await page.getByText(/conta de demonstração da Ana/).waitFor();
+assert.equal(await page.getByLabel("E-mail").inputValue(), "");
+step("cenário pede login sem entrar automaticamente");
+
+await loginAs(page, "/loja", "Ana");
+await page.getByText("Cenários da apresentação").click();
+await page.getByText("Possível indução").click();
 await page.getByText("Enquanto isso, no celular").waitFor();
 await page.getByRole("button", { name: /^Pagar/ }).click();
 await page.waitForURL(/\/loja\/pedido\//);
@@ -66,7 +74,7 @@ await page.getByText(/CS-2026-\d{6}/).first().waitFor({ timeout: 15000 });
 step("relato registrado no app do banco");
 
 // 3. outra cliente, mesmo destino
-await page.goto(BASE + "/loja/carrinho");
+await loginAs(page, "/loja", "Mariana");
 await page.getByText("Cenários da apresentação").click();
 await page.getByText("Nova compra relacionada").click();
 await page.getByText("Enquanto isso, no celular").waitFor();

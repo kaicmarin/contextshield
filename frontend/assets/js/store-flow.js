@@ -1,5 +1,4 @@
-import { api, login } from "./api/client.js";
-import { demoPasswordFor } from "./demo-seed-passwords.js";
+import { api } from "./api/client.js";
 import { addLine, cartState, clearCart, replaceLines } from "./cart.js";
 import { arrivalDate } from "./catalog.js";
 import { plate, qtyControl, storeError } from "./store-parts.js";
@@ -9,13 +8,6 @@ import { el, reducedMotion } from "./utils/dom.js";
 import { brl, dateTime, setTitle, STATUS } from "./utils/format.js";
 import { icon, mark } from "./utils/icons.js";
 import { statusPill } from "./ui.js";
-
-export const DEMO_EMAIL = {
-  "CUST-001": "ana.martins@correio.example",
-  "CUST-002": "carlos.menezes@correio.example",
-  "CUST-003": "mariana.rocha@correio.example",
-  "CUST-005": "beatriz.lima@correio.example",
-};
 
 export const DEMO_OWNER = {
   "CUST-001": { name: "Ana", of: "da Ana" },
@@ -194,6 +186,14 @@ export function createCheckout(session, go) {
   }
 
   async function loadScenario(s, search) {
+    if (session()?.user.customerId !== s.customerId) {
+      const params = new URLSearchParams({
+        next: location.pathname + location.search,
+        contaDemo: s.customerId,
+      });
+      go(`/loja/entrar?${params}`);
+      return;
+    }
     model.loadBusy = true;
     model.loadError = null;
     try {
@@ -205,13 +205,6 @@ export function createCheckout(session, go) {
       model.installments = 1;
       model.touched = { entrega: false, pagamento: false, revisao: false };
       model.scenario = s;
-      const current = session();
-      if (current?.user.customerId !== s.customerId) {
-        const email = DEMO_EMAIL[s.customerId];
-        const pw = demoPasswordFor(email);
-        if (!pw) throw new Error("Senha de demonstração não configurada para " + email);
-        await login("customer", email, pw);
-      }
       replaceLines(s.cart.map((l) => ({ ...l })));
       model.loadBusy = false;
       await loadMe();
@@ -787,7 +780,7 @@ export function createCheckout(session, go) {
       el(
         "div",
         { class: "nx-demo-body" },
-        el("p", {}, "Carrega carrinho, cliente, aparelho e endereço de um cenário e pula para a revisão. Quando há golpista na conversa, as mensagens aparecem num celular ao lado."),
+        el("p", {}, "Entre com a conta de demonstração indicada no cenário para carregar o carrinho, o aparelho e o endereço. Quando há conversa com o golpista, as mensagens aparecem num celular ao lado."),
         model.loadError || model.scenariosError ? el("p", { class: "nx-field-err" }, (model.loadError || model.scenariosError).message) : null,
         el(
           "div",
@@ -803,7 +796,11 @@ export function createCheckout(session, go) {
                 onClick: () => loadScenario(s, search).then(() => {}),
               },
               el("span", { class: "nx-demo-code num" }, s.code),
-              el("span", { class: "nx-demo-txt" }, el("strong", {}, s.title), el("span", {}, s.summary)),
+              el("span", { class: "nx-demo-txt" },
+                el("strong", {}, s.title),
+                el("span", {}, s.summary),
+                DEMO_OWNER[s.customerId] ? el("span", {}, `Conta: ${DEMO_OWNER[s.customerId].name}`) : null,
+              ),
             ),
           ),
         ),

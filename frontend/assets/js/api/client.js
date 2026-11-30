@@ -1,9 +1,9 @@
 /**
- * Cliente HTTP. Cliente (loja e app) e equipe (painel) têm sessões separadas,
- * para a demonstração poder mostrar as duas telas no mesmo navegador.
+ * Cliente HTTP. A loja e o app compartilham a sessão de cliente.
+ * O painel da equipe tem sua própria sessão.
  */
 
-const KEYS = { customer: "cs.session.customer", ops: "cs.session.ops" };
+const KEYS = { customer: "cs.session.customer.v2", ops: "cs.session.ops" };
 const EVENT = "cs-session";
 
 export class ApiError extends Error {
@@ -21,6 +21,13 @@ function storage() {
   } catch {
     return null;
   }
+}
+
+// Sessões antigas podem ter sido abertas automaticamente por um cenário.
+try {
+  storage()?.removeItem("cs.session.customer");
+} catch {
+  /* armazenamento bloqueado */
 }
 
 export function getSession(area) {
