@@ -1,12 +1,13 @@
 import { api, getSession, onSession, setSession } from "./api/client.js";
 import { createRouter } from "./router.js";
 import { button, changePasswordForm, empty, errorNotice, field, loginForm, pill, statusPill } from "./ui.js";
-import { el, reducedMotion } from "./utils/dom.js";
+import { el, reducedMotion, replace } from "./utils/dom.js";
 import { brl, CHANNEL, dateTime, INCIDENT_STATUS, INCIDENT_TYPE, relative, setTitle, STATUS, STATUS_ICON, time } from "./utils/format.js";
 import { icon } from "./utils/icons.js";
 
 const HIDE_KEY = "aureon.ocultarValores";
 const SEEN_KEY = "aureon.notificados";
+const POLICE_REPORT_URL = "https://www.gov.br/pt-br/servicos/registrar-ocorrencia-policial-online";
 const TABS = [
   { to: "/banco", label: "Início", icon: "home", match: (p) => p === "/banco" },
   { to: "/banco/compras", label: "Compras", icon: "receipt", match: (p) => p.startsWith("/banco/compras") },
@@ -468,7 +469,8 @@ function purchase(id) {
     const tone = STATUS[t.status]?.tone ?? "muted";
     const d = DECISION[t.status];
     const card = me?.cards?.[0];
-    box.querySelector(".az-content").replaceChildren(
+    replace(
+      box.querySelector(".az-content"),
       el("section", { class: "az-tx-hero", "aria-label": "Resumo da compra" }, el("span", { class: "az-tx-merchant" }, icon("store", { size: 18 }), t.merchant), el("h2", { class: "az-tx-desc" }, t.description), money(t.amount, `az-tx-amount${NOT_CHARGED.includes(t.status) ? " struck" : ""}`), el("span", { class: "az-tx-meta" }, statusPill(t.status, { customer: true }), el("span", { class: "small muted" }, dateTime(t.createdAt)))),
       d
         ? el(
@@ -540,7 +542,13 @@ function reports() {
         { class: "az-sos", "aria-labelledby": "h-sos" },
         el("h2", { id: "h-sos", class: "az-sos-h" }, "Caiu num golpe ou desconfia de um?"),
         el("ol", { class: "az-sos-steps" }, FIRST_STEPS.map((s, i) => el("li", { style: { "--i": String(i) } }, el("span", { class: "az-sos-ic", "aria-hidden": "true" }, icon(s[0], { size: 20 })), el("span", {}, el("strong", {}, s[1]), el("span", {}, s[2]))))),
-        el("div", { class: "az-sos-actions" }, el("a", { href: "/banco/relatar/novo", class: "btn btn-primary btn-lg btn-block" }, icon("flag", { size: 20 }), " Registrar um relato"), el("a", { href: "tel:08000000000", class: "btn btn-lg btn-block az-btn-ghost" }, icon("phoneCall", { size: 20 }), " Ligar para a central")),
+        el(
+          "div",
+          { class: "az-sos-actions" },
+          el("a", { href: "/banco/relatar/novo", class: "btn btn-primary btn-lg btn-block" }, icon("flag", { size: 20 }), " Registrar um relato"),
+          el("a", { href: "tel:08000000000", class: "btn btn-lg btn-block az-btn-ghost" }, icon("phoneCall", { size: 20 }), " Ligar para a central"),
+          el("a", { href: POLICE_REPORT_URL, target: "_blank", rel: "noopener noreferrer", class: "btn btn-lg btn-block az-btn-ghost" }, icon("receipt", { size: 20 }), " Registrar BO no Gov.br"),
+        ),
       ),
       el("section", { id: "az-reports", "aria-labelledby": "h-relatos" }, el("h2", { id: "h-relatos", class: "az-h2" }, "Seus relatos"), rowsSkeleton(2, "Carregando relatos")),
     ),
